@@ -1,0 +1,16 @@
+on:
+  workflow_dispatch:
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send registration request
+        run: |
+          curl -X POST "https://api.openverse.org/v1/auth_tokens/register/" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "name": "my-openverse-app",
+              "description": "App registration via GitHub Actions",
+              "email": "runningspear23@gmail.com"
+            }'
