@@ -139,13 +139,17 @@ def llm(prompt):
     def call():
         last = ""
         for model in MODELS:
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": env("GEMINI_API_KEY")}, timeout=120,
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}})
-            if r.ok:
-                return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-            last = f"{model}: HTTP {r.status_code}"
+            try:      # a slow or broken model moves on to the next one
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": env("GEMINI_API_KEY")}, timeout=75,
+                    json={"contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}})
+                if r.ok:
+                    return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                last = f"{model}: HTTP {r.status_code}"
+            except (requests.RequestException, KeyError, IndexError, ValueError) as e:
+                last = f"{model}: {type(e).__name__}"
+            log("Gemini model skipped:", last)
         raise RuntimeError("Gemini failed, " + last)
     return retry(call, 4, 20)
 
