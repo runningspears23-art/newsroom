@@ -4,6 +4,7 @@ import asyncio, base64, calendar, html, json, os, re, shutil, subprocess, sys, t
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import feedparser, requests
+from PIL import Image
 
 EAT = timezone(timedelta(hours=3))          # Africa/Nairobi, no daylight saving
 SLOTS = [0, 6, 12, 18]                      # publish hours, EAT
@@ -250,6 +251,52 @@ def pixabay(q, used):
             return ("image", x["largeImageURL"], ".jpg", "FILE PHOTO", f"Pixabay / {x['user']}")
     return None
 
+_OV = {}
+def openverse_headers():
+    """Logs in once per run. Without a working login, Openverse still allows limited anonymous searches."""
+    if "h" not in _OV:
+        _OV["h"] = dict(UA)
+        cid, sec = env("OPENVERSE_CLIENT_ID"), env("OPENVERSE_CLIENT_SECRET")
+        if cid and sec:
+            r = requests.post("https://api.openverse.org/v1/auth_tokens/token/", headers=UA, timeout=30,
+                              data={"grant_type": "client_credentials", "client_id": cid, "client_secret": sec})
+            if r.ok: _OV["h"]["Authorization"] = f"Bearer {r.json()['access_token']}"
+            else: log("Openverse login failed: HTTP", r.status_code)
+    return _OV["h"]
+
+def openverse(q, used):
+    r = requests.get("https://api.openverse.org/v1/images/", headers=openverse_headers(), timeout=30,
+                     params={"q": q[:180], "license": "cc0,pdm", "page_size": 15, "mature": "false"})
+    r.raise_for_status()
+    for x in r.json().get("results", []):
+        if x["id"] in used or (x.get("width") or 0) < 900: continue
+        used.add(x["id"])
+        return ("image", x["url"], ".jpg", "FILE PHOTO", f"{x.get('creator') or 'Unknown'} / Openverse, public domain")
+    return None
+
+SPACE = re.compile(r"\b(nasa|space\w*|rocket|astronaut\w*|satellite|planet\w*|moon|lunar|mars|jupiter|saturn|"
+                   r"asteroid|comet|telescope|galaxy|orbit\w*|solar|eclipse)\b", re.I)
+def nasa(q, used):
+    """NASA image library (no key needed). Only used for space searches."""
+    if not SPACE.search(q): return None
+    r = requests.get("https://images-api.nasa.gov/search", headers=UA, timeout=30,
+                     params={"q": q, "media_type": "image", "page_size": 10})
+    r.raise_for_status()
+    for item in r.json().get("collection", {}).get("items", []):
+        m = item["data"][0]
+        text = " ".join([m.get("title", ""), m.get("description", ""), m.get("secondary_creator", ""),
+                         " ".join(m.get("keywords") or [])])
+        # skip logos and anything that names an outside copyright owner
+        if m["nasa_id"] in used or re.search(r"logo|insignia|emblem|copyright|\u00a9", text, re.I): continue
+        a = requests.get(f"https://images-api.nasa.gov/asset/{requests.utils.quote(m['nasa_id'])}", headers=UA, timeout=30)
+        a.raise_for_status()
+        links = [x["href"] for x in a.json()["collection"]["items"]]
+        big = next((h for size in ("~large.jpg", "~medium.jpg") for h in links if h.endswith(size)), None)
+        if not big: continue
+        used.add(m["nasa_id"])
+        return ("image", big.replace("http://", "https://").replace(" ", "%20"), ".jpg", "FILE PHOTO", "NASA")
+    return None
+
 def commons(q, used):
     d = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=30, params={
         "action": "query", "format": "json", "generator": "search", "gsrsearch": f"{q} filetype:bitmap",
@@ -257,7 +304,7 @@ def commons(q, used):
     for pg in d.get("query", {}).get("pages", {}).values():
         i = pg["imageinfo"][0]; m = i.get("extmetadata", {})
         lic = m.get("LicenseShortName", {}).get("value", "")
-        if not re.match(r"(CC0|Public domain|CC BY \d)", lic) or i.get("width", 0) < 900 or pg["title"] in used: continue
+        if not re.match(r"(CC0|Public domain)", lic) or i.get("width", 0) < 900 or pg["title"] in used: continue
         used.add(pg["title"])
         who = clean(m.get("Artist", {}).get("value", "Unknown"))[:40]
         return ("image", i["thumburl"], ".jpg", "FILE PHOTO", f"{who} / Wikimedia, {lic}")
@@ -276,12 +323,15 @@ def ai_image(prompt, path):
 def gather_visuals(story, folder):
     scenes, used = [], set()
     for n, q in enumerate(story["visual_queries"][:7]):
-        for finder in (pixabay, commons):
+        order = (pixabay, openverse, commons) if n % 2 == 0 else (openverse, pixabay, commons)
+        for finder in ((nasa,) + order if SPACE.search(q) else order):
             try:
                 hit = finder(q, used)
                 if hit:
                     kind, url, ext, label, credit = hit
                     path = download(url, folder / f"v{n}{ext}")
+                    if kind == "image":
+                        with Image.open(path) as im: im.verify()      # reject broken downloads
                     scenes.append({"kind": kind, "path": path, "label": label, "credit": credit}); break
             except Exception as e:
                 log("visual skipped:", q, type(e).__name__)
@@ -339,8 +389,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         a = 6 + n * (total - 12) / 3
         add(a, a + 2.5, "Key", k.upper(), r"{\fad(250,250)\t(0,300,\fscx112\fscy112)}")
     for n, s in enumerate(scenes):
-        tag = s["label"] if s["credit"].startswith("Pixabay") else f"{s['label']}: {s['credit']}"
-        add(n * seg, (n + 1) * seg, "Small", tag)
+        add(n * seg, (n + 1) * seg, "Small", s["label"])
     add(total - 4, total, "Small", "Sources: " + ", ".join(story["outlets"]), r"{\an8\pos(540,1600)}")
     path.write_text(head + "\n".join(ev), encoding="utf-8")
 
@@ -551,6 +600,21 @@ def produce(state):
 def doctor():
     for k in ("GEMINI_API_KEY", "PIXABAY_API_KEY", "BUFFER_API_KEY", "SHEETS_WEBHOOK_URL"):
         print(k, "set" if env(k) else "MISSING")
+    for k in ("CF_ACCOUNT_ID", "CF_API_TOKEN", "OPENVERSE_CLIENT_ID", "OPENVERSE_CLIENT_SECRET"):
+        print(k, "set" if env(k) else "MISSING")
+    try:
+        print("Openverse:", "ok" if openverse("city", set()) else "no result",
+              "(logged in)" if "Authorization" in openverse_headers() else "(NOT logged in)")
+    except Exception as e:
+        print("Openverse FAILED:", type(e).__name__)
+    try:
+        print("Cloudflare AI:", "ok" if ai_image("city skyline", Path("test.jpg")) else "not set")
+    except Exception as e:
+        print("Cloudflare AI FAILED:", str(e)[:120].replace(env("CF_ACCOUNT_ID", "-"), "***"))
+    try:
+        print("NASA:", "ok" if nasa("moon", set()) else "no result")
+    except Exception as e:
+        print("NASA FAILED:", type(e).__name__)
     print("feed items:", len(fetch_items()))
     print("Gemini:", llm('Return JSON {"ok": true}'))
     _, ch = channels()
