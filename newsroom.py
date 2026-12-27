@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hands-free newsroom: discover -> verify -> script -> visuals -> voice -> render -> Buffer."""
-import asyncio, base64, calendar, html, json, os, re, shutil, subprocess, sys, time, traceback
+import asyncio, base64, calendar, html, json, os, re, shutil, subprocess, sys, textwrap, time, traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import feedparser, requests
@@ -40,6 +40,11 @@ FEEDS = {
 }
 STOP = set("the a an and or of to in on for with as at by from is are was were be has have had after over "
            "new says say said will its his her their it this that amid into about up out not but who what how".split())
+
+FOOTBALL = re.compile(r"\b(football\w*|soccer|premier league|champions league|europa league|la liga|serie a|"
+    r"bundesliga|ligue 1|fifa|uefa|afcon|nfl|super bowl|quarterback|touchdown|transfer window|ballon d.or|"
+    r"man(chester)? (utd|united|city)|real madrid|tottenham)\b|/(football|soccer|nfl)/", re.I)
+def is_football(*texts): return any(FOOTBALL.search(t or "") for t in texts)
 
 def log(*a): print(datetime.now(EAT).strftime("%H:%M:%S"), *a, flush=True)
 def words(t): return {w for w in re.findall(r"[a-z0-9']+", t.lower()) if len(w) > 2 and w not in STOP}
@@ -98,6 +103,7 @@ def fetch_items():
                 for e in feedparser.parse(r.content).entries[:30]:
                     t = e.get("published_parsed") or e.get("updated_parsed")
                     if not t or calendar.timegm(t) < cutoff: continue
+                    if is_football(e.get("title"), e.get("summary"), e.get("link")): continue
                     items.append({"outlet": outlet, "title": clean(e.get("title")), "link": e.get("link", ""),
                                   "summary": clean(e.get("summary"))[:700], "time": calendar.timegm(t)})
             except Exception as ex:
@@ -145,7 +151,8 @@ def llm(prompt):
 def make_story(groups, slot, recent):
     menu = "\n".join(f"{n}. [{len({i['outlet'] for i in g})} outlets] {g[0]['title']}" for n, g in enumerate(groups))
     order = llm(f"""You are a news editor. Rank up to 5 of these stories for a short video.
-Prefer {PREFER[slot]}, then high public interest. Skip rumours, opinion, live blogs, gambling, sexual content,
+Prefer {PREFER[slot]}, then high public interest. NEVER pick football of any kind (soccer or American football): matches, players, clubs, managers,
+transfers or governing bodies. Skip rumours, opinion, live blogs, gambling, sexual content,
 graphic violence, suicide, and anything repeating these recent headlines: {recent[-20:]}
 Stories:
 {menu}
@@ -163,7 +170,10 @@ Where sources disagree or a claim is unconfirmed, attribute it. Name at least tw
 Structure: strong factual hook, key facts, background, latest development, sign-off "This is {NAME}."
 Length 145 to 160 words. Neutral, natural spoken English. No clickbait.
 {src}
-Return JSON: {{"headline": "max 60 chars", "script": "...", "caption": "social post text, max 300 chars",
+The headline is a clear newspaper-style title saying who or what and what happened.
+Return JSON: {{"is_football": true if the story concerns football or soccer else false,
+"category": "one of WORLD, POLITICS, BUSINESS, TECHNOLOGY, SCIENCE, SPORT, ENTERTAINMENT",
+"headline": "max 55 chars", "script": "...", "caption": "social post text, max 300 chars",
 "keywords": ["3 short on-screen words"],
 "visual_queries": ["6 concrete stock photo or video searches showing the actual subject, place or object"],
 "ai_image_prompt": "one illustrative scene: no real people, no logos, no text"}}""")
@@ -171,6 +181,8 @@ Return JSON: {{"headline": "max 60 chars", "script": "...", "caption": "social p
 with no misleading framing? Return JSON: {{"ok": true or false, "problems": ["..."]}}
 HEADLINE: {s['headline']}\nSCRIPT: {s['script']}\nCAPTION: {s['caption']}\nSOURCES:\n{src}""")
         count = len(s["script"].split())
+        if s.get("is_football") or is_football(s["headline"], s["script"]):
+            log("football skipped:", groups[n][0]["title"]); continue
         if check.get("ok") is True and 125 <= count <= 180:
             s["sources"] = [i["link"] for i in picked]
             s["outlets"] = [i["outlet"] for i in picked]
@@ -298,7 +310,7 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,DejaVu Sans,70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,80,80,430,1
-Style: Head,DejaVu Sans,58,&H00FFFFFF,&H00FFFFFF,&H00301808,&H00301808,-1,0,0,0,100,100,0,0,3,16,0,8,70,70,250,1
+Style: Head,DejaVu Sans,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,60,60,0,1
 Style: Brand,DejaVu Sans,44,&H00FFFFFF,&H00FFFFFF,&H001C1CC8,&H001C1CC8,-1,0,0,0,100,100,2,0,3,12,0,7,60,60,130,1
 Style: Key,DejaVu Sans,64,&H0000E5FF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,1,0,1,5,2,5,60,60,0,1
 Style: Small,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,1,50,50,200,1
@@ -310,7 +322,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     def add(a, b, style, text, fx=""):
         ev.append(f"Dialogue: 0,{ts(a)},{ts(b)},{style},,0,0,0,,{fx}{esc(text)}")
     add(0, total, "Brand", NAME)
-    add(0, total, "Head", story["headline"], r"{\fad(400,0)}")
+    lines = textwrap.wrap(story["headline"], 24)[:3]
+    height = len(lines) * 80 + 56
+    ev.append(f"Dialogue: 0,{ts(0)},{ts(total)},Small,,0,0,0,,"
+              f"{{\\an7\\pos(50,240)\\bord0\\shad0\\1c&H301808&\\p1}}m 0 0 l 980 0 980 {height} 0 {height}")
+    add(0, total, "Brand", str(story.get("category") or "NEWS").upper(), r"{\an9\pos(1020,142)}")
+    ev.append(f"Dialogue: 1,{ts(0)},{ts(total)},Head,,0,0,0,,{{\\an5\\pos(540,{240 + height // 2})\\fad(400,0)}}"
+              + "\\N".join(esc(l) for l in lines))
     group = []
     for n, m in enumerate(marks):
         group.append(m)
@@ -321,7 +339,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         a = 6 + n * (total - 12) / 3
         add(a, a + 2.5, "Key", k.upper(), r"{\fad(250,250)\t(0,300,\fscx112\fscy112)}")
     for n, s in enumerate(scenes):
-        add(n * seg, (n + 1) * seg, "Small", f"{s['label']}: {s['credit']}")
+        tag = s["label"] if s["credit"].startswith("Pixabay") else f"{s['label']}: {s['credit']}"
+        add(n * seg, (n + 1) * seg, "Small", tag)
     add(total - 4, total, "Small", "Sources: " + ", ".join(story["outlets"]), r"{\an8\pos(540,1600)}")
     path.write_text(head + "\n".join(ev), encoding="utf-8")
 
@@ -414,7 +433,7 @@ def upload(path, org):
 
 def post_input(channel, story, asset_id, due):
     credit = "\n\nSources: " + ", ".join(story["outlets"]) + "\nAI voiceover. Visuals are illustrative unless stated."
-    i = {"channelId": channel["id"], "text": story["caption"][:400] + credit, "schedulingType": "automatic",
+    i = {"channelId": channel["id"], "text": story["headline"] + "\n\n" + story["caption"][:350] + credit, "schedulingType": "automatic",
          "assets": [{"video": {"id": asset_id}}]}
     if due: i.update(mode="customScheduled", dueAt=due.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
     else: i["mode"] = "shareNow"
