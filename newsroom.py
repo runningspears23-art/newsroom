@@ -11,7 +11,8 @@ LEAD = timedelta(minutes=30)
 ROOT = Path(__file__).parent
 WORK = ROOT / "work"
 STATE = ROOT / "data" / "state.json"
-UA = {"User-Agent": "DidYouKnowChannel/1.0 (GitHub Actions)"}
+UA = {"User-Agent": "DidYouKnowChannel/1.1 (https://github.com/"
+      + os.environ.get("GITHUB_REPOSITORY", "runningspears23-art/newsroom") + ") python-requests"}
 env = lambda k, d="": os.environ.get(k, "").strip() or d
 NAME = env("CHANNEL_NAME", "DID YOU KNOW?")
 VOICES = [("female", "en-US-AvaMultilingualNeural"), ("male", "en-US-AndrewMultilingualNeural")]
@@ -96,17 +97,28 @@ def llm(prompt, images=()):
     return retry(call, 3, 30)
 
 # ---------------- discovery, research, script ----------------
+_WIKI = {"last": 0.0}
+def wiki_get(site, params):
+    """One request at a time, gently spaced. Waits as long as Wikimedia asks after a 429."""
+    for attempt in range(4):
+        time.sleep(max(0, 2 - (time.time() - _WIKI["last"])))
+        r = requests.get(f"https://{site}/w/api.php", headers=UA, timeout=30, params={"format": "json", **params})
+        _WIKI["last"] = time.time()
+        if r.status_code not in (429, 503): break
+        after = r.headers.get("Retry-After", "")
+        pause = min(180, int(after) if after.isdigit() else 15 * 2 ** attempt)
+        log(f"{site} asked us to wait {pause}s")
+        time.sleep(pause)
+    r.raise_for_status()
+    return r.json()
+
 def wikipedia(title):
-    def q(**p):
-        r = requests.get("https://en.wikipedia.org/w/api.php", headers=UA, timeout=30,
-                         params={"action": "query", "format": "json", **p})
-        r.raise_for_status()
-        return r.json()["query"]
-    hits = q(list="search", srsearch=title, srlimit=1)["search"]
-    if not hits: return None
-    name = hits[0]["title"]
-    page = next(iter(q(prop="extracts", explaintext=1, titles=name)["pages"].values()))
-    return name, page.get("extract", "")[:9000]
+    """Search and article text in a single request."""
+    d = wiki_get("en.wikipedia.org", {"action": "query", "generator": "search", "gsrsearch": title,
+                                      "gsrlimit": 1, "prop": "extracts", "explaintext": 1})
+    for page in d.get("query", {}).get("pages", {}).values():
+        return page["title"], page.get("extract", "")[:9000]
+    return None
 
 def is_repeat(state, article, fact):
     return any(u["article"].lower() == article.lower() or similar(u["fact"], fact) >= 0.6 for u in state.get("used", []))
@@ -119,7 +131,10 @@ Each must have enough detail for 40 seconds of storytelling. No myths, speculati
 medical advice, politics or football. Do not use any of these subjects again: {past}
 Return JSON: {{"ideas": [{{"fact": "one sentence", "article": "exact English Wikipedia article title"}}]}}""")["ideas"]
     for idea in ideas:
-        found = wikipedia(idea["article"])
+        try:
+            found = wikipedia(idea["article"])
+        except requests.RequestException as e:
+            log("research skipped:", idea["article"], type(e).__name__); continue
         if not found: continue
         article, source = found
         if len(source) < 1200 or is_repeat(state, article, idea["fact"]): continue
@@ -264,9 +279,9 @@ def nasa(q, used):
     return None
 
 def commons(q, used):
-    d = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=30, params={
-        "action": "query", "format": "json", "generator": "search", "gsrsearch": f"{q} filetype:bitmap",
-        "gsrnamespace": 6, "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size", "iiurlwidth": 1600}).json()
+    d = wiki_get("commons.wikimedia.org", {"action": "query", "generator": "search",
+        "gsrsearch": f"{q} filetype:bitmap", "gsrnamespace": 6, "gsrlimit": 10, "prop": "imageinfo",
+        "iiprop": "url|extmetadata|size", "iiurlwidth": 1600})
     for pg in d.get("query", {}).get("pages", {}).values():
         i = pg["imageinfo"][0]; m = i.get("extmetadata", {})
         lic = m.get("LicenseShortName", {}).get("value", "")
