@@ -37,9 +37,17 @@
    },
    "done": true,
    "published": "pending"
+  },
+  {
+   "slot": "2026-12-29T17:30:00+03:00",
+   "posts": {
+    "facebook": "6b33bceb8c7ad6599fc5dac8",
+    "tiktok": "6b33bcf183506ddaddc0aa96"
+   },
+   "done": true
   }
  ],
- "count": 1,
+ "count": 2,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -60,6 +68,25 @@
    "music": "mystery",
    "status": "pending",
    "slot": "2026-12-28T17:30:00+03:00"
+  },
+  {
+   "article": "Turritopsis dohrnii",
+   "fact": "1 tiny ocean creature can bypass death completely. Meet Turritopsis dohrnii, a biologically immortal jellyfish. Floating larvae settle on the ocean floor as tiny polyps. Swimming medusae later bud off these polyp colonies.",
+   "title": "The Immortal Jellyfish",
+   "hook": "1 tiny ocean creature can bypass death completely. Meet Turritopsis dohrnii, a biologically immortal jellyfish.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Turritopsis_dohrnii"
+   ],
+   "category": "strange animal abilities",
+   "date": "2026-12-29T17:30:00+03:00",
+   "video_id": {
+    "facebook": "6b33bceb8c7ad6599fc5dac8",
+    "tiktok": "6b33bcf183506ddaddc0aa96"
+   },
+   "narrator": "male",
+   "music": "discovery",
+   "status": "scheduled",
+   "slot": "2026-12-29T17:30:00+03:00"
   }
  ]
 }
