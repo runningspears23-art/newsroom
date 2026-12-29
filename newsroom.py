@@ -680,6 +680,14 @@ def two_tests(state):
         shutil.copy(video, ROOT / f"test{n+1}-{VOICES[n][0]}.mp4")
         log(f"test {n+1} passed:", story["title"], f"{duration(video):.1f}s", STYLES[(start + n) % 5])
 
+def youtube_time(slot):
+    """YouTube gets one video a day at 11:10 EAT. It takes the morning video one day and the previous
+    evening's video the next, so both narrators are heard. None means this video skips YouTube."""
+    morning = slot.hour < 12
+    day = slot.date() if morning else slot.date() + timedelta(days=1)
+    if morning != (day.toordinal() % 2 == 0): return None
+    return datetime(day.year, day.month, day.day, 11, 10, tzinfo=EAT)
+
 def produce(state):
     now = datetime.now(EAT)
     slot = datetime.fromisoformat(env("SLOT_OVERRIDE")) if env("SLOT_OVERRIDE") else next_slot(now)
@@ -714,7 +722,9 @@ def produce(state):
         errors = []
         for c in chans:
             if c["service"] in rec["posts"]: continue
-            due = slot if slot > datetime.now(EAT) + timedelta(minutes=2) else None
+            target = youtube_time(slot) if c["service"] == "youtube" else slot
+            if not target: continue
+            due = target if target > datetime.now(EAT) + timedelta(minutes=2) else None
             try:
                 rec["posts"][c["service"]] = create_post(c, story, asset["id"], due)
                 save_state(state)
