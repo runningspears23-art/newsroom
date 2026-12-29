@@ -35,7 +35,8 @@
     "tiktok": "6b326b666546465ae18da95f",
     "youtube": "6b326b6889ddf5234f070e6a"
    },
-   "done": true
+   "done": true,
+   "published": "pending"
   }
  ],
  "count": 1,
@@ -57,7 +58,7 @@
    },
    "narrator": "female",
    "music": "mystery",
-   "status": "scheduled",
+   "status": "pending",
    "slot": "2026-12-28T17:30:00+03:00"
   }
  ]
