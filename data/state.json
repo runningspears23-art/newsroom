@@ -44,10 +44,19 @@
     "facebook": "6b33bceb8c7ad6599fc5dac8",
     "tiktok": "6b33bcf183506ddaddc0aa96"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2026-12-30T05:30:00+03:00",
+   "posts": {
+    "facebook": "6b3465a5f825697b228a63b9",
+    "tiktok": "6b3465aa57756705bf8b2194"
+   },
    "done": true
   }
  ],
- "count": 2,
+ "count": 3,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -85,8 +94,27 @@
    },
    "narrator": "male",
    "music": "discovery",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2026-12-29T17:30:00+03:00"
+  },
+  {
+   "article": "Fabella",
+   "fact": "A tiny extra bone is present in 39 percent of humans. Its Latin name translates to little bean. Doctors can mistake this accessory bone for a loose body. Rarely, people have 2 or 3.",
+   "title": "The Mysterious Fabella Bone",
+   "hook": "A tiny extra bone is present in 39 percent of humans. Its Latin name translates to little bean.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Fabella"
+   ],
+   "category": "the human body",
+   "date": "2026-12-30T05:30:00+03:00",
+   "video_id": {
+    "facebook": "6b3465a5f825697b228a63b9",
+    "tiktok": "6b3465aa57756705bf8b2194"
+   },
+   "narrator": "female",
+   "music": "futuristic",
+   "status": "scheduled",
+   "slot": "2026-12-30T05:30:00+03:00"
   }
  ]
 }
