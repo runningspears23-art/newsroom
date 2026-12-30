@@ -53,10 +53,19 @@
     "facebook": "6b3465a5f825697b228a63b9",
     "tiktok": "6b3465aa57756705bf8b2194"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2026-12-30T17:30:00+03:00",
+   "posts": {
+    "facebook": "6b350e64efeef029ca12637b",
+    "tiktok": "6b350e710ddb17bb3ee24188"
+   },
    "done": true
   }
  ],
- "count": 3,
+ "count": 4,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -113,8 +122,27 @@
    },
    "narrator": "female",
    "music": "futuristic",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2026-12-30T05:30:00+03:00"
+  },
+  {
+   "article": "Clever Hans",
+   "fact": "A famous 1900s horse named Clever Hans solved math problems. He answered questions by tapping his hoof. Hans could calculate fractions, read German, and tell time. Enthusiastic crowds gathered across Germany to watch him.",
+   "title": "The Math Horse That Fooled Science: Clever Hans",
+   "hook": "A famous 1900s horse named Clever Hans solved math problems. He answered questions by tapping his hoof.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Clever_Hans"
+   ],
+   "category": "human psychology",
+   "date": "2026-12-30T17:30:00+03:00",
+   "video_id": {
+    "facebook": "6b350e64efeef029ca12637b",
+    "tiktok": "6b350e710ddb17bb3ee24188"
+   },
+   "narrator": "male",
+   "music": "nature",
+   "status": "scheduled",
+   "slot": "2026-12-30T17:30:00+03:00"
   }
  ]
 }
