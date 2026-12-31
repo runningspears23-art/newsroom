@@ -71,10 +71,19 @@
     "facebook": "6b35b7251ce30ac4b73b69fe",
     "tiktok": "6b35b7291ce30ac4b73b6f66"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2026-12-31T17:30:00+03:00",
+   "posts": {
+    "facebook": "6b365fe7bb0f54f22de4cdcc",
+    "tiktok": "6b365fee2d966fc1e3370414"
+   },
    "done": true
   }
  ],
- "count": 5,
+ "count": 6,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -169,8 +178,27 @@
    },
    "narrator": "female",
    "music": "documentary",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2026-12-31T05:30:00+03:00"
+  },
+  {
+   "article": "Macropinna",
+   "fact": "A deep ocean fish has a completely clear head. Bright green eyes sit inside this transparent dome. This 15 centimeter fish floats motionless to spot shadows above. 2 front holes are actually its smelling organs.",
+   "title": "The Deep Ocean Fish With a Transparent Head",
+   "hook": "A deep ocean fish has a completely clear head. Bright green eyes sit inside this transparent dome.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Macropinna"
+   ],
+   "category": "the deep ocean",
+   "date": "2026-12-31T17:30:00+03:00",
+   "video_id": {
+    "facebook": "6b365fe7bb0f54f22de4cdcc",
+    "tiktok": "6b365fee2d966fc1e3370414"
+   },
+   "narrator": "male",
+   "music": "mystery",
+   "status": "scheduled",
+   "slot": "2026-12-31T17:30:00+03:00"
   }
  ]
 }
