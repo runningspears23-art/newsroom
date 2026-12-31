@@ -62,10 +62,19 @@
     "facebook": "6b350e64efeef029ca12637b",
     "tiktok": "6b350e710ddb17bb3ee24188"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2026-12-31T05:30:00+03:00",
+   "posts": {
+    "facebook": "6b35b7251ce30ac4b73b69fe",
+    "tiktok": "6b35b7291ce30ac4b73b6f66"
+   },
    "done": true
   }
  ],
- "count": 4,
+ "count": 5,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -141,8 +150,27 @@
    },
    "narrator": "male",
    "music": "nature",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2026-12-30T17:30:00+03:00"
+  },
+  {
+   "article": "Lycurgus Cup",
+   "fact": "A 4th century Roman glass cup changes color instantly. It looks green from front light and red behind. Artisans painstakingly cut the glass to depict a trapped king. Mythical King Lycurgus is tangled inside a vine.",
+   "title": "The Ancient Roman Cup That Changes Color",
+   "hook": "A 4th century Roman glass cup changes color instantly. It looks green from front light and red behind.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Lycurgus_Cup"
+   ],
+   "category": "ancient civilizations",
+   "date": "2026-12-31T05:30:00+03:00",
+   "video_id": {
+    "facebook": "6b35b7251ce30ac4b73b69fe",
+    "tiktok": "6b35b7291ce30ac4b73b6f66"
+   },
+   "narrator": "female",
+   "music": "documentary",
+   "status": "scheduled",
+   "slot": "2026-12-31T05:30:00+03:00"
   }
  ]
 }
