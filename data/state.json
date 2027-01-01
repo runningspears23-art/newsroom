@@ -80,10 +80,19 @@
     "facebook": "6b365fe7bb0f54f22de4cdcc",
     "tiktok": "6b365fee2d966fc1e3370414"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2027-01-01T05:30:00+03:00",
+   "posts": {
+    "facebook": "6b3708a8bb0f54f22d30d405",
+    "tiktok": "6b3708a9bb0f54f22d30d7b4"
+   },
    "done": true
   }
  ],
- "count": 6,
+ "count": 7,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -197,8 +206,27 @@
    },
    "narrator": "male",
    "music": "mystery",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2026-12-31T17:30:00+03:00"
+  },
+  {
+   "article": "John Zegrus",
+   "fact": "In 1960, Tokyo police detained a traveler named John Zegrus. Authorities suspected him of identity fraud and document fabrication. The suspect tried cashing large cheques at major banks. Investigators soon discovered his passport was completely counterfeit.",
+   "title": "The Mystery of John Zegrus and Taured",
+   "hook": "In 1960, Tokyo police detained a traveler named John Zegrus. Authorities suspected him of identity fraud and document fabrication.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/John_Zegrus"
+   ],
+   "category": "natural phenomena",
+   "date": "2027-01-01T05:30:00+03:00",
+   "video_id": {
+    "facebook": "6b3708a8bb0f54f22d30d405",
+    "tiktok": "6b3708a9bb0f54f22d30d7b4"
+   },
+   "narrator": "female",
+   "music": "discovery",
+   "status": "scheduled",
+   "slot": "2027-01-01T05:30:00+03:00"
   }
  ]
 }
