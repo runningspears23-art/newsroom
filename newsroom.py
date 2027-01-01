@@ -602,6 +602,60 @@ def create_post(channel, story, asset_id, due):
     if not res.get("post"): raise RuntimeError(res.get("message", "unknown Buffer error"))
     return res["post"]["id"]
 
+# ---------------- YouTube, direct (no Buffer) ----------------
+def youtube_ready():
+    return all(env(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"))
+
+def youtube_headers():
+    r = requests.post("https://oauth2.googleapis.com/token", timeout=30, data={
+        "client_id": env("YT_CLIENT_ID"), "client_secret": env("YT_CLIENT_SECRET"),
+        "refresh_token": env("YT_REFRESH_TOKEN"), "grant_type": "refresh_token"})
+    if not r.ok:
+        raise RuntimeError(f"YouTube sign-in failed: HTTP {r.status_code} {r.json().get('error', '')}")
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+def youtube_body(story, due):
+    tags = [re.sub(r"\W", "", t) for t in story["hashtags"][:6]]
+    text = (f"{story['description']}\n\n{story['question']}\n\n" + " ".join("#" + t for t in tags) +
+            "\nAI voiceover.")
+    status = {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}
+    if due:      # YouTube holds it privately and makes it public at this time
+        status.update(privacyStatus="private",
+                      publishAt=due.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    title = story["title"].replace("<", "").replace(">", "")[:100]
+    return {"snippet": {"title": title, "description": text.replace("<", "").replace(">", ""),
+                        "tags": tags, "categoryId": "27"}, "status": status}
+
+def youtube_upload(video, story, due):
+    # No blind retry after sending the file: that could post the same video twice.
+    head = youtube_headers()
+    start = requests.post("https://www.googleapis.com/upload/youtube/v3/videos", timeout=60,
+        params={"uploadType": "resumable", "part": "snippet,status"}, json=youtube_body(story, due),
+        headers={**head, "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(video.stat().st_size)})
+    if not start.ok: raise RuntimeError(f"YouTube refused: HTTP {start.status_code} {start.text[:300]}")
+    done = requests.put(start.headers["Location"], data=video.read_bytes(), timeout=900,
+                        headers={**head, "Content-Type": "video/mp4"})
+    if not done.ok: raise RuntimeError(f"YouTube upload failed: HTTP {done.status_code} {done.text[:300]}")
+    return done.json()["id"]
+
+def check_youtube(state):
+    now = datetime.now(EAT)
+    for r in state["runs"]:
+        vid = r.get("youtube_direct")
+        if not vid or r.get("youtube_checked") or now < datetime.fromisoformat(r["youtube_due"]) + timedelta(minutes=15):
+            continue
+        try:
+            d = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=youtube_headers(),
+                             params={"part": "status", "id": vid}, timeout=30)
+            d.raise_for_status()
+            items = d.json()["items"]
+            st = items[0]["status"] if items else {}
+            r["youtube_checked"] = True
+            if st.get("privacyStatus") != "public" or st.get("uploadStatus") in ("failed", "rejected"):
+                alert("YouTube video is not public", f"{r.get('headline')}\nhttps://youtu.be/{vid}\n{st}")
+        except Exception as e:
+            log("YouTube check failed:", e)
+
 def check_published(state):
     now = datetime.now(EAT)
     for r in state["runs"]:
@@ -715,32 +769,48 @@ def produce(state):
             pause = (slot - LEAD - datetime.now(EAT)).total_seconds()
             if pause > 0:
                 log(f"waiting {pause/60:.0f} min to submit at {(slot-LEAD):%H:%M} EAT"); time.sleep(pause)
-        org, chans = channels()
-        if not chans: raise RuntimeError("no Facebook, TikTok or YouTube channel connected in Buffer")
-        asset = upload(video, org)
-        if asset.get("status") != "ready": raise RuntimeError(f"Buffer asset status {asset.get('status')}")
-        errors = []
-        for c in chans:
-            if c["service"] in rec["posts"]: continue
-            target = youtube_time(slot) if c["service"] == "youtube" else slot
-            if not target: continue
-            due = target if target > datetime.now(EAT) + timedelta(minutes=2) else None
+        errors, asset = [], {}
+        direct = youtube_ready()          # until the three YouTube secrets exist, Buffer handles YouTube
+        if direct and not rec.get("youtube_direct"):
+            public_at = slot + timedelta(minutes=30)                      # 06:00 and 18:00 EAT
+            due = public_at if public_at > datetime.now(EAT) + timedelta(minutes=2) else None
             try:
-                rec["posts"][c["service"]] = create_post(c, story, asset["id"], due)
+                rec["youtube_direct"] = youtube_upload(video, story, due)
+                rec["youtube_due"] = (due or datetime.now(EAT)).isoformat()
                 save_state(state)
+                log("YouTube scheduled:", "https://youtu.be/" + rec["youtube_direct"])
             except Exception as e:
-                errors.append(f"{c['service']}: {e}")
+                errors.append(f"youtube: {e}")
+        try:
+            org, chans = channels()
+            if direct: chans = [c for c in chans if c["service"] != "youtube"]
+            if not chans: raise RuntimeError("no channel connected in Buffer")
+            asset = upload(video, org)
+            if asset.get("status") != "ready": raise RuntimeError(f"Buffer asset status {asset.get('status')}")
+            for c in chans:
+                if c["service"] in rec["posts"]: continue
+                target = youtube_time(slot) if c["service"] == "youtube" else slot
+                if not target: continue
+                due = target if target > datetime.now(EAT) + timedelta(minutes=2) else None
+                try:
+                    rec["posts"][c["service"]] = create_post(c, story, asset["id"], due)
+                    save_state(state)
+                except Exception as e:
+                    errors.append(f"{c['service']}: {e}")
+        except Exception as e:
+            if not rec.get("youtube_direct"): raise
+            errors.append(f"Buffer: {e}")
         rec["done"] = True            # never auto-resubmit; prevents double posting
-        if rec["posts"]:
+        if rec["posts"] or rec.get("youtube_direct"):
             state["count"] = count + 1
             state.setdefault("used", []).append({"article": story["article"], "fact": story["fact"], "title": story["title"],
                 "hook": story.get("hook", ""), "sources": story["sources"], "category": story.get("category", ""),
-                "date": slot.isoformat(), "video_id": rec["posts"], "narrator": kind, "music": style,
-                "status": "scheduled", "slot": key})
+                "date": slot.isoformat(), "video_id": {**rec["posts"], "youtube_direct": rec.get("youtube_direct")},
+                "narrator": kind, "music": style, "status": "scheduled", "slot": key})
         sheet({"slot": key, "video_url": asset.get("source", ""), "buffer": json.dumps(rec["posts"]),
                "errors": "\n".join(errors)})
-        if errors: alert(f"Buffer submission problem for {slot:%d %b %H:%M}", "\n".join(errors) +
-                         "\nCheck the Buffer queue before posting by hand.")
+        if errors: alert(f"Posting problem for {slot:%d %b %H:%M}", "\n".join(errors) +
+                         "\nCheck YouTube and the Buffer queue before posting by hand.")
     except Exception as e:
         sheet({"slot": key, "errors": str(e)[:1000], "render": "failed"})
         alert(f"failed for {slot:%d %b %H:%M} EAT", traceback.format_exc()[-3000:])
@@ -763,6 +833,9 @@ def doctor():
          (" (logged in)" if "Authorization" in openverse_headers() else " (NOT logged in)"))
     test("NASA", lambda: "ok" if nasa("moon", set()) else "no result")
     test("Buffer channels", lambda: [(c["service"], c["name"]) for c in channels()[1]])
+    test("YouTube direct", lambda: [c["snippet"]["title"] for c in requests.get(
+        "https://www.googleapis.com/youtube/v3/channels", params={"part": "snippet", "mine": "true"},
+        headers=youtube_headers(), timeout=30).json()["items"]] if youtube_ready() else "not set up")
     for kind, v in VOICES:
         test(kind + " voice", lambda: asyncio.run(_tts("Voice test.", "test.mp3", 0, v)) and "ok")
 
@@ -772,5 +845,6 @@ if __name__ == "__main__":
     else:
         state = load_state()
         if env("BUFFER_API_KEY") and env("DRY_RUN") != "true": check_published(state)
+        if youtube_ready() and env("DRY_RUN") != "true": check_youtube(state)
         save_state(state)
         produce(state)
