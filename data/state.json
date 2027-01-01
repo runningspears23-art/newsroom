@@ -89,10 +89,19 @@
     "facebook": "6b3708a8bb0f54f22d30d405",
     "tiktok": "6b3708a9bb0f54f22d30d7b4"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2027-01-01T17:30:00+03:00",
+   "posts": {
+    "facebook": "6b37b1705491fab3502a7817",
+    "tiktok": "6b37b178392b2fb2d3b77da3"
+   },
    "done": true
   }
  ],
- "count": 7,
+ "count": 8,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -225,8 +234,28 @@
    },
    "narrator": "female",
    "music": "discovery",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2027-01-01T05:30:00+03:00"
+  },
+  {
+   "article": "Movile Cave",
+   "fact": "Deep underground in Romania, scientists discovered a remarkable limestone network known precisely as Movile Cave. Discovered in 1986, this subterranean environment has remained completely sealed off for 5,500,000 years.",
+   "title": "The Isolated Cave Cut Off for 5.5 Million Years",
+   "hook": "Deep underground in Romania, scientists discovered a remarkable limestone network known precisely as Movile Cave.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Movile_Cave"
+   ],
+   "category": "extraordinary places on Earth",
+   "date": "2027-01-01T17:30:00+03:00",
+   "video_id": {
+    "facebook": "6b37b1705491fab3502a7817",
+    "tiktok": "6b37b178392b2fb2d3b77da3",
+    "youtube_direct": null
+   },
+   "narrator": "male",
+   "music": "futuristic",
+   "status": "scheduled",
+   "slot": "2027-01-01T17:30:00+03:00"
   }
  ]
 }
