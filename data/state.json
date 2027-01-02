@@ -98,10 +98,21 @@
     "facebook": "6b37b1705491fab3502a7817",
     "tiktok": "6b37b178392b2fb2d3b77da3"
    },
+   "done": true,
+   "published": "sent"
+  },
+  {
+   "slot": "2027-01-02T05:30:00+03:00",
+   "posts": {
+    "facebook": "6b385a286f411e80c7cd973e",
+    "tiktok": "6b385a296f411e80c7cd98d9"
+   },
+   "youtube_direct": "Dh3bO9PR7os",
+   "youtube_due": "2027-01-02T06:00:00+03:00",
    "done": true
   }
  ],
- "count": 8,
+ "count": 9,
  "used": [
   {
    "article": "Phaistos Disc",
@@ -254,8 +265,28 @@
    },
    "narrator": "male",
    "music": "futuristic",
-   "status": "scheduled",
+   "status": "sent",
    "slot": "2027-01-01T17:30:00+03:00"
+  },
+  {
+   "article": "Sailing stones",
+   "fact": "Heavy stones glide across the smooth desert floor of Death Valley alone. They leave long tracks behind. These carved trails often stretch up to 100 meters long. Certain sliding rocks weigh as much as humans.",
+   "title": "Mystery of Death Valley's Moving Rocks",
+   "hook": "Heavy stones glide across the smooth desert floor of Death Valley alone. They leave long tracks behind.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Sailing_stones"
+   ],
+   "category": "natural phenomena",
+   "date": "2027-01-02T05:30:00+03:00",
+   "video_id": {
+    "facebook": "6b385a286f411e80c7cd973e",
+    "tiktok": "6b385a296f411e80c7cd98d9",
+    "youtube_direct": "Dh3bO9PR7os"
+   },
+   "narrator": "female",
+   "music": "nature",
+   "status": "scheduled",
+   "slot": "2027-01-02T05:30:00+03:00"
   }
  ]
 }
